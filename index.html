@@ -83,6 +83,8 @@ input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--panel)
 .chip.ss{border:2px dotted var(--acc)}
 .ssgrp{position:relative;border:2px dotted var(--acc);border-radius:18px;padding:16px 6px 2px;margin:18px 0 10px}
 .ssgrp .ex{margin:6px 0}
+.ssgrp.hist-ss{padding:14px 12px 6px;background:var(--bg)}
+.ssgrp.hist-ss .sslabel{background:var(--bg)}
 .sslabel{position:absolute;top:-11px;left:14px;background:var(--bg);padding:0 8px;font:600 12px Inter,sans-serif;color:var(--accHi);text-transform:uppercase;letter-spacing:.04em}
 .chip.today{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .grip{display:flex;align-items:center;padding:0 2px 0 12px;color:var(--muted);touch-action:none;cursor:grab;font-size:18px;letter-spacing:-4px;user-select:none;-webkit-user-select:none}
@@ -233,7 +235,7 @@ function render() {
     h += ui.tab === 'history' ? renderHistory() : renderStart();
   }
   if (syncState === 'offline') h += `<div class="msg">No connection. Your sets are saved on this phone and will sync when you're back online.</div>`;
-  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 6</p>`;
+  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 7</p>`;
   if (toastMsg) h += `<div class="msg" role="status">${esc(toastMsg)}</div>`;
   const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
   app.innerHTML = h;
@@ -342,12 +344,27 @@ function renderTpl(s) {
   return h + `</div>`;
 }
 
+function histLifts(s, groups) {
+  const names = Object.keys(groups);
+  let ss = (s.supersets || []).map(g => g.filter(x => names.includes(x))).filter(g => g.length > 1);
+  if (!ss.length) { const tagged = names.filter(n => groups[n].some(isSS)); if (tagged.length > 1) ss = [tagged]; }
+  const block = l => `<div><strong>${esc(l)}</strong><div class="sets">${chips(groups[l])}</div></div>`;
+  const done = new Set(); let h = '';
+  names.forEach(l => {
+    if (done.has(l)) return;
+    const g = ss.find(x => x.includes(l));
+    if (!g) { done.add(l); h += block(l); return; }
+    g.forEach(x => done.add(x));
+    h += `<div class="ssgrp hist-ss"><span class="sslabel">Superset</span>${g.map(block).join('')}</div>`;
+  });
+  return h;
+}
 function renderHistory() {
   const list = done();
   if (!list.length) return `<div class="msg">No sessions yet.</div>`;
   return `<button class="btn ghost wide" data-act="export" style="margin:0 0 8px">Download as spreadsheet (CSV)</button>` + list.map(s => {
     const groups = {}; s.sets.forEach(x => (groups[x.lift] = groups[x.lift] || []).push(x));
-    return `<details class="hist"><summary><b>${esc(fmtDate(s.date))} · ${esc(s.day)}</b><span>${esc(s.gym || '')}${s.minutes ? ' · ' + s.minutes + ' min' : ''} ${s.sets.length ? ` · ${s.sets.length} set${s.sets.length === 1 ? '' : 's'}` : ''}</span></summary><div class="hl">${(s.cardio && s.cardio.length) || s.notes ? `<p class="last">${esc([...(s.cardio || []).map(cardioTxt), s.notes].filter(Boolean).join(' · '))}</p>` : ''}${Object.entries(groups).map(([l, xs]) => `<div><strong>${esc(l)}</strong><div class="sets">${chips(xs)}</div></div>`).join('')}<button class="btn ghost small" data-delsession="${esc(s.id)}" style="margin-top:10px">Delete session</button></div></details>`;
+    return `<details class="hist"><summary><b>${esc(fmtDate(s.date))} · ${esc(s.day)}</b><span>${esc(s.gym || '')}${s.minutes ? ' · ' + s.minutes + ' min' : ''} ${s.sets.length ? ` · ${s.sets.length} set${s.sets.length === 1 ? '' : 's'}` : ''}</span></summary><div class="hl">${(s.cardio && s.cardio.length) || s.notes ? `<p class="last">${esc([...(s.cardio || []).map(cardioTxt), s.notes].filter(Boolean).join(' · '))}</p>` : ''}${histLifts(s, groups)}<button class="btn ghost small" data-delsession="${esc(s.id)}" style="margin-top:10px">Delete session</button></div></details>`;
   }).join('');
 }
 
