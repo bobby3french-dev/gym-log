@@ -85,6 +85,9 @@ input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--panel)
 .ex.dropbefore{box-shadow:0 -3px 0 0 var(--acc)}.ex.dropafter{box-shadow:0 3px 0 0 var(--acc)}
 .chip.dropbefore{box-shadow:-4px 0 0 0 var(--acc)}.chip.dropafter{box-shadow:4px 0 0 0 var(--acc)}
 .chip.editing{outline:2px solid var(--ink);outline-offset:2px}
+.gbtn{background:#fff;color:#111;display:flex;align-items:center;justify-content:center;gap:10px}
+.gbtn:hover{background:#eee}
+.gbtn .g{font:700 18px Inter,sans-serif;color:#e3192b}
 .linkbtn{background:none;border:0;color:var(--accHi);font:600 13px Inter,sans-serif;cursor:pointer;padding:4px 6px;text-decoration:underline}
 .chip button{border:0;background:none;color:var(--muted);font-size:16px;padding:0 0 0 6px;cursor:pointer}
 .entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
@@ -484,6 +487,8 @@ render();
 
 function renderLogin() {
   return `<div class="hero"><h1>Gym <i>log</i></h1><p class="sub">Sign in once and it keeps you signed in on this phone.</p></div><div class="slash"></div>
+  <button class="btn wide gbtn" type="button" data-act="google" style="margin-top:0"><span class="g">G</span> Continue with Google</button>
+  <p class="last" style="text-align:center;margin:14px 0">or use email</p>
   <form id="login" class="panel" novalidate><label class="f" for="email" style="margin-top:0">Email</label><input id="email" type="email" autocomplete="email" required>
   <label class="f" for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required minlength="6">
   <div class="tools" style="margin-top:14px"><button class="btn" type="submit" data-mode="in">Sign in</button><button class="btn ghost" type="submit" data-mode="up">Create account</button></div>
@@ -500,6 +505,7 @@ app.addEventListener('submit', async e => {
   if (r.error) { msg.textContent = r.error.message; return; }
   if (mode === 'up' && !r.data.session) msg.textContent = 'Check your email and tap the confirmation link, then come back and sign in.';
 });
+app.addEventListener('click', async e => { const g = e.target.closest('[data-act="google"]'); if (!g || !sb) return; g.textContent = 'Opening Google…'; const r = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}}); if (r.error) { g.textContent = 'Continue with Google'; const m = document.getElementById('loginmsg'); if (m) m.textContent = r.error.message; } }, true);
 app.addEventListener('click', e => { const t = e.target.closest('[data-act="signout"]'); if (t && sb) { sb.auth.signOut(); sessions = []; templates = {}; outbox = []; LS('sessions', []); LS('templates', {}); LS('outbox', []); } }, true);
 if (sb) {
   sb.auth.onAuthStateChange((ev, session) => {
