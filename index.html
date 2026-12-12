@@ -83,7 +83,14 @@ input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--panel)
 .chip.ss{border:2px dotted var(--acc)}
 .ssgrp{position:relative;border:2px dotted var(--acc);border-radius:18px;padding:16px 6px 2px;margin:18px 0 10px}
 .ssgrp .ex{margin:6px 0}
-.ssgrp.hist-ss{padding:14px 12px 6px;background:var(--bg)}
+.ssgrp.hist-ss{padding:16px 10px 8px;background:var(--bg)}
+.round{display:flex;align-items:stretch;gap:8px;margin:6px 0}
+.rnum{flex:none;width:22px;display:flex;align-items:center;justify-content:center;font:700 13px Inter,sans-serif;color:var(--accHi);border:2px solid var(--acc);border-right:0;border-radius:8px 0 0 8px}
+.rsets{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.rcell{display:inline-flex;flex-direction:column;gap:2px}
+.rname{font-size:11px;color:var(--muted);line-height:1.2}
+.rcell .chip{margin:0}
+.rarrow{color:var(--accHi);font-weight:700;align-self:flex-end;padding-bottom:6px}
 .ssgrp.hist-ss .sslabel{background:var(--bg)}
 .sslabel{position:absolute;top:-11px;left:14px;background:var(--bg);padding:0 8px;font:600 12px Inter,sans-serif;color:var(--accHi);text-transform:uppercase;letter-spacing:.04em}
 .chip.today{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -235,7 +242,7 @@ function render() {
     h += ui.tab === 'history' ? renderHistory() : renderStart();
   }
   if (syncState === 'offline') h += `<div class="msg">No connection. Your sets are saved on this phone and will sync when you're back online.</div>`;
-  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 7</p>`;
+  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 8</p>`;
   if (toastMsg) h += `<div class="msg" role="status">${esc(toastMsg)}</div>`;
   const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
   app.innerHTML = h;
@@ -269,7 +276,7 @@ function renderActive(s) {
   for (let k = 0; k < ordered.length; k++) {
     const g = gOf(ordered[k]);
     if (!g) { h += renderEx(s, ordered[k]); continue; }
-    h += `<div class="ssgrp"><span class="sslabel">Superset</span>`;
+    h += `<div class="ssgrp"><span class="sslabel">Superset ${'ABCDEFGH'[groups.indexOf(g)] || ''}</span>`;
     while (k < ordered.length && gOf(ordered[k]) === g) h += renderEx(s, ordered[k++]);
     k--; h += `</div>`;
   }
@@ -349,13 +356,19 @@ function histLifts(s, groups) {
   let ss = (s.supersets || []).map(g => g.filter(x => names.includes(x))).filter(g => g.length > 1);
   if (!ss.length) { const tagged = names.filter(n => groups[n].some(isSS)); if (tagged.length > 1) ss = [tagged]; }
   const block = l => `<div><strong>${esc(l)}</strong><div class="sets">${chips(groups[l])}</div></div>`;
-  const done = new Set(); let h = '';
+  const done = new Set(); let h = '', letter = 0;
   names.forEach(l => {
     if (done.has(l)) return;
     const g = ss.find(x => x.includes(l));
     if (!g) { done.add(l); h += block(l); return; }
     g.forEach(x => done.add(x));
-    h += `<div class="ssgrp hist-ss"><span class="sslabel">Superset</span>${g.map(block).join('')}</div>`;
+    const rows = Math.max(...g.map(x => groups[x].length));
+    let r = '';
+    for (let k = 0; k < rows; k++) {
+      const cells = g.map(x => groups[x][k] ? `<span class="rcell"><span class="rname">${esc(x)}</span>${chips([groups[x][k]])}</span>` : '').filter(Boolean);
+      r += `<div class="round"><span class="rnum">${k + 1}</span><div class="rsets">${cells.join('<span class="rarrow" aria-hidden="true">→</span>')}</div></div>`;
+    }
+    h += `<div class="ssgrp hist-ss"><span class="sslabel">Superset ${'ABCDEFGH'[letter++] || ''}</span>${r}</div>`;
   });
   return h;
 }
