@@ -61,6 +61,7 @@ input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--panel)
 .ex:has([aria-expanded=true]){border-color:#5a1219}
 .exhead{display:flex;align-items:center;gap:10px;padding:14px 14px 14px 8px;cursor:pointer;background:var(--panel);width:100%;border:0;color:var(--ink);text-align:left;font:inherit;min-height:56px}
 .exhead .nm{flex:1;font-weight:600}
+.exhead{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .exrow{display:flex;align-items:stretch}
 .exrow .exhead{flex:1}
 .rm{flex:none;min-width:52px;border:0;border-left:1px solid var(--line);background:var(--panel);color:var(--muted);font:600 24px Inter,sans-serif;cursor:pointer}
@@ -345,31 +346,44 @@ async function exportCsv() {
 let drag = null, suppressClick = false;
 const clearMarks = () => app.querySelectorAll('.dropbefore,.dropafter').forEach(n => n.classList.remove('dropbefore', 'dropafter'));
 function startDrag() { if (!drag) return; drag.active = true; ui.dragging = true; drag.el.classList.add('dragging'); try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} }
-app.addEventListener('pointerdown', e => {
-  if (!active()) return;
-  const g = e.target.closest('[data-grip]'), c = !g && e.target.closest('.chip.today[data-edit]');
-  if (!g && !c) return; if (c && e.target.closest('button')) return;
-  drag = {type: g ? 'ex' : 'set', key: g ? g.dataset.grip : +c.dataset.edit, el: g ? g.closest('.ex') : c, x0: e.clientX, y0: e.clientY, active: false, id: e.pointerId, target: null};
-  if (g) { e.preventDefault(); startDrag(); } else drag.timer = setTimeout(startDrag, 280);
-});
-window.addEventListener('pointermove', e => {
-  if (!drag || e.pointerId !== drag.id) return;
-  if (!drag.active) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) { clearTimeout(drag.timer); drag = null; } return; }
-  e.preventDefault();
-  drag.el.style.transform = `translate(${drag.type === 'set' ? e.clientX - drag.x0 : 0}px,${e.clientY - drag.y0}px)`;
+function beginAt(target, x, y) {
+  if (!active() || drag) return false;
+  const g = target.closest('[data-grip]'), h = !g && target.closest('.exhead'), c = !g && !h && target.closest('.chip.today[data-edit]');
+  if (!g && !h && !c) return false; if (c && target.closest('button')) return false;
+  const exEl = (g || h) ? (g || h).closest('.ex[data-lift]') : null;
+  if ((g || h) && !exEl) return false;
+  drag = {type: exEl ? 'ex' : 'set', key: exEl ? exEl.dataset.lift : +c.dataset.edit, el: exEl || c, x0: x, y0: y, active: false, target: null};
+  if (g) { startDrag(); return true; }
+  drag.timer = setTimeout(startDrag, 350);
+  return false;
+}
+function moveTo(x, y) {
+  if (!drag) return false;
+  if (!drag.active) { if (Math.hypot(x - drag.x0, y - drag.y0) > 10) { clearTimeout(drag.timer); drag = null; } return false; }
+  drag.el.style.transform = `translate(${drag.type === 'set' ? x - drag.x0 : 0}px,${y - drag.y0}px)`;
   drag.el.style.pointerEvents = 'none';
-  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const under = document.elementFromPoint(x, y);
   drag.el.style.pointerEvents = '';
   clearMarks(); drag.target = null;
-  const a = active(); if (!a) return;
+  const a = active(); if (!a) return true;
   const tgt = under && under.closest(drag.type === 'ex' ? '.ex[data-lift]' : '.chip.today[data-edit]');
-  if (!tgt || tgt === drag.el) return;
-  if (drag.type === 'set' && (a.sets[+tgt.dataset.edit] || {}).lift !== (a.sets[drag.key] || {}).lift) return;
-  const r = tgt.getBoundingClientRect(), before = drag.type === 'ex' ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2;
+  if (!tgt || tgt === drag.el) return true;
+  if (drag.type === 'set' && (a.sets[+tgt.dataset.edit] || {}).lift !== (a.sets[drag.key] || {}).lift) return true;
+  const r = tgt.getBoundingClientRect(), before = drag.type === 'ex' ? y < r.top + r.height / 2 : x < r.left + r.width / 2;
   tgt.classList.add(before ? 'dropbefore' : 'dropafter');
   drag.target = {key: drag.type === 'ex' ? tgt.dataset.lift : +tgt.dataset.edit, before};
-}, {passive: false});
-window.addEventListener('touchmove', e => { if (drag && drag.active) e.preventDefault(); }, {passive: false});
+  if (drag.type === 'ex') { if (y < 70) window.scrollBy(0, -12); else if (y > window.innerHeight - 70) window.scrollBy(0, 12); }
+  return true;
+}
+// Mouse and pen
+app.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; if (beginAt(e.target, e.clientX, e.clientY)) e.preventDefault(); });
+window.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; if (moveTo(e.clientX, e.clientY)) e.preventDefault(); });
+// Touch (phones)
+app.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; const t = e.touches[0]; if (beginAt(e.target, t.clientX, t.clientY)) e.preventDefault(); }, {passive: false});
+document.addEventListener('touchmove', e => { if (!drag) return; const t = e.touches[0]; if (moveTo(t.clientX, t.clientY)) e.preventDefault(); }, {passive: false});
+document.addEventListener('touchend', () => { if (drag) endDrag(true); });
+document.addEventListener('touchcancel', () => { if (drag) endDrag(false); });
+document.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); });
 function endDrag(apply) {
   if (!drag) return;
   clearTimeout(drag.timer);
@@ -394,8 +408,8 @@ function endDrag(apply) {
   ui.editing = null;
   return save(a.id, {...a, sets});
 }
-window.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endDrag(true); });
-window.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(false); });
+window.addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && drag) endDrag(true); });
+window.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch' && drag) endDrag(false); });
 
 app.addEventListener('click', e => {
   if (suppressClick) { suppressClick = false; return; }
