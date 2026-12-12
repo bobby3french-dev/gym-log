@@ -228,7 +228,7 @@ function render() {
     h += ui.tab === 'history' ? renderHistory() : renderStart();
   }
   if (syncState === 'offline') h += `<div class="msg">No connection. Your sets are saved on this phone and will sync when you're back online.</div>`;
-  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 3</p>`;
+  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 4</p>`;
   if (toastMsg) h += `<div class="msg" role="status">${esc(toastMsg)}</div>`;
   const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
   app.innerHTML = h;
@@ -369,7 +369,7 @@ function moveTo(x, y) {
   const tgt = under && under.closest(drag.type === 'ex' ? '.ex[data-lift]' : '.chip.today[data-edit]');
   if (!tgt || tgt === drag.el) return true;
   if (drag.type === 'set' && (a.sets[+tgt.dataset.edit] || {}).lift !== (a.sets[drag.key] || {}).lift) return true;
-  const r = tgt.getBoundingClientRect(), before = drag.type === 'ex' ? y < r.top + r.height / 2 : x < r.left + r.width / 2;
+  const before = !(drag.el.compareDocumentPosition(tgt) & Node.DOCUMENT_POSITION_FOLLOWING);
   tgt.classList.add(before ? 'dropbefore' : 'dropafter');
   drag.target = {key: drag.type === 'ex' ? tgt.dataset.lift : +tgt.dataset.edit, before};
   if (drag.type === 'ex') { if (y < 70) window.scrollBy(0, -12); else if (y > window.innerHeight - 70) window.scrollBy(0, 12); }
