@@ -147,7 +147,7 @@ const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY, {auth:
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('gymlog:' + k) || 'null'); localStorage.setItem('gymlog:' + k, JSON.stringify(v)); } catch (e) { return null; } };
 const app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DAYS = ['Push','Pull','Legs','Fill','Cardio'];
+const DAYS = ['Push','Pull','Legs','Upper','Lower','Fill','Cardio'];
 const NOTE_TAGS = ['Warm-up','Drop set','Failed','Slow'];
 const RIR = ['0 RIR','0-1 RIR','1-2 RIR','3-4 RIR'];
 const CARDIO = ['Treadmill','Stair / step mill','Sauna'];
@@ -245,7 +245,7 @@ function render() {
     h += ui.tab === 'history' ? renderHistory() : renderStart();
   }
   if (syncState === 'offline') h += `<div class="msg">No connection. Your sets are saved on this phone and will sync when you're back online.</div>`;
-  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 10</p>`;
+  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 11</p>`;
   if (toastMsg) h += `<div class="msg" role="status">${esc(toastMsg)}</div>`;
   const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
   app.innerHTML = h;
