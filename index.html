@@ -80,6 +80,9 @@ input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--panel)
 .dgrp .chip{border:0;border-radius:0;background:transparent;border-right:1px solid rgba(255,51,70,.45)}
 .dgrp .chip:last-child{border-right:0}
 .chip.fail{color:var(--accHi)}
+.entry label{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bwtog{font:700 11px Inter,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:999px;padding:2px 8px;cursor:pointer;min-height:24px}
+.bwtog[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .chip.ss{border:2px dotted var(--acc)}
 .ssgrp{position:relative;border:2px dotted var(--acc);border-radius:18px;padding:16px 6px 2px;margin:18px 0 10px}
 .ssgrp .ex{margin:6px 0}
@@ -152,9 +155,9 @@ const cardioTxt = c => `${c.when === 'Cardio' ? '' : c.when + ' · '}${c.what}${
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const fmtDate = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d).toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
 const fmtW = w => (Math.round(w*10)/10).toString();
-const setTxt = s => (s.w ? `${fmtW(s.w)}×${s.r}` : `${s.r} reps`);
+const setTxt = s => (s.bw ? `BW${s.w ? '+' + fmtW(s.w) : ''}×${s.r}` : s.w ? `${fmtW(s.w)}×${s.r}` : `${s.r} reps`);
 
-let db = null, sessions = [], templates = {}, ui = {tab:'today', pickDay:null, gym:'', date:today(), open:null, adding:false, search:'', editTpl:false, finishing:false, saveToTpl:false, noteSel:{}, inputs:{}};
+let db = null, sessions = [], templates = {}, ui = {tab:'today', pickDay:null, gym:'', date:today(), open:null, adding:false, search:'', editTpl:false, finishing:false, saveToTpl:false, noteSel:{}, inputs:{}, bw:{}};
 let user = null, authReady = false, outbox = LS('outbox') || [], flushing = false, syncState = '';
 sessions = LS('sessions') || []; templates = LS('templates') || {};
 
@@ -242,7 +245,7 @@ function render() {
     h += ui.tab === 'history' ? renderHistory() : renderStart();
   }
   if (syncState === 'offline') h += `<div class="msg">No connection. Your sets are saved on this phone and will sync when you're back online.</div>`;
-  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 9</p>`;
+  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 10</p>`;
   if (toastMsg) h += `<div class="msg" role="status">${esc(toastMsg)}</div>`;
   const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
   app.innerHTML = h;
@@ -310,8 +313,10 @@ function renderEx(s, lift) {
   } else h += `<p class="last">No history yet for this one.</p>`;
   h += `<p class="last">Today${mine.length ? ' · tap to edit, hold and drag to move' : ''}</p><div class="sets">${mine.length ? chips(mine, true) : '<span class="last" style="margin:0">Nothing logged yet</span>'}</div>`;
   const guess = mine.length ? mine[mine.length-1] : (last ? last.sets[Math.min(mine.length, last.sets.length-1)] : null);
-  const inp = ui.inputs[lift] || {w: guess ? fmtW(guess.w) : '', r: guess ? guess.r : ''};
-  h += `<div class="entry"><div><label for="w">Weight (lb)</label><input id="w" data-lift="${esc(lift)}" inputmode="decimal" value="${esc(inp.w)}"></div><div><label for="r">Reps</label><input id="r" inputmode="numeric" value="${esc(inp.r)}"></div>${ui.editing && ui.editing.lift === lift ? `<button class="btn" data-act="addset" data-lift="${esc(lift)}">Save set</button>` : `<button class="btn" data-act="addset" data-lift="${esc(lift)}">Log set</button>`}</div>${ui.editing && ui.editing.lift === lift ? `<p class="last">Editing set ${ui.editing.n}. Change anything, then Save set. <button class="linkbtn" data-act="canceledit">Cancel</button></p>` : ''}`;
+  const inp = ui.inputs[lift] || {w: guess ? (guess.bw && !guess.w ? '' : fmtW(guess.w)) : '', r: guess ? guess.r : ''};
+  if (ui.bw[lift] === undefined) ui.bw[lift] = guess ? !!guess.bw : /bodyweight|\bdips?\b|crunch|leg raise|pull-?ups?|chin-?ups?|push-?ups?/i.test(lift);
+  const bw = ui.bw[lift];
+  h += `<div class="entry"><div><label for="w"><span>${bw ? 'Added (lb)' : 'Weight (lb)'}</span><button type="button" class="bwtog" data-bw="${esc(lift)}" aria-pressed="${bw}">BW</button></label><input id="w" data-lift="${esc(lift)}" inputmode="decimal" value="${esc(inp.w)}" placeholder="${bw ? '0' : ''}"></div><div><label for="r">Reps</label><input id="r" inputmode="numeric" value="${esc(inp.r)}"></div>${ui.editing && ui.editing.lift === lift ? `<button class="btn" data-act="addset" data-lift="${esc(lift)}">Save set</button>` : `<button class="btn" data-act="addset" data-lift="${esc(lift)}">Log set</button>`}</div>${ui.editing && ui.editing.lift === lift ? `<p class="last">Editing set ${ui.editing.n}. Change anything, then Save set. <button class="linkbtn" data-act="canceledit">Cancel</button></p>` : ''}`;
   const sel = ui.noteSel[lift] || [];
   h += `<div class="notes">${RIR.map(t => `<button data-rir="${esc(t)}" aria-pressed="${sel.includes(t)}">${esc(t)}</button>`).join('')}</div>`;
   h += `<div class="notes">${NOTE_TAGS.map(t => `<button data-note="${esc(t)}" aria-pressed="${sel.includes(t)}">${esc(t)}</button>`).join('')}</div>`;
@@ -385,8 +390,8 @@ function readEntry(lift) { const w = document.getElementById('w'), r = document.
 
 async function exportCsv() {
   const q = v => { const x = String(v ?? ''); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
-  const rows = [['Date','Day','Gym','Exercise','Set','Weight (lb)','Reps','Notes','Session minutes','Cardio & sauna','Session notes']];
-  [...done()].reverse().forEach(s => { const n = {}; s.sets.forEach(x => { n[x.lift] = (n[x.lift] || 0) + 1; rows.push([s.date, s.day, s.gym, x.lift, n[x.lift], x.w, x.r, x.note || '', s.minutes ?? '', (s.cardio || []).map(cardioTxt).join('; '), s.notes || '']); }); });
+  const rows = [['Date','Day','Gym','Exercise','Set','Weight (lb)','Bodyweight','Reps','Notes','Session minutes','Cardio & sauna','Session notes']];
+  [...done()].reverse().forEach(s => { const n = {}; s.sets.forEach(x => { n[x.lift] = (n[x.lift] || 0) + 1; rows.push([s.date, s.day, s.gym, x.lift, n[x.lift], x.w, x.bw ? 'yes' : '', x.r, x.note || '', s.minutes ?? '', (s.cardio || []).map(cardioTxt).join('; '), s.notes || '']); }); });
   const data = rows.map(r => r.map(q).join(',')).join('\n');
   const url = URL.createObjectURL(new Blob([data], {type: 'text/csv'}));
   const link = document.createElement('a'); link.href = url; link.download = `gym-log-${today()}.csv`; document.body.appendChild(link); link.click(); link.remove();
@@ -470,7 +475,7 @@ app.addEventListener('click', e => {
     const tags = [], other = [];
     parts(x).forEach(p => { const k = [...RIR, ...NOTE_TAGS].find(t => t.toLowerCase() === p.toLowerCase()); k ? tags.push(k) : other.push(p); });
     const n = a.sets.slice(0, i + 1).filter(y => y.lift === x.lift).length;
-    ui.editing = {lift: x.lift, i, n}; ui.noteSel[x.lift] = tags; ui.inputs[x.lift] = {w: fmtW(x.w), r: x.r, note: other.join('; ')}; ui.skipRead = true;
+    ui.editing = {lift: x.lift, i, n}; ui.noteSel[x.lift] = tags; ui.bw[x.lift] = !!x.bw; ui.inputs[x.lift] = {w: x.bw && !x.w ? '' : fmtW(x.w), r: x.r, note: other.join('; ')}; ui.skipRead = true;
     return render();
   }
   const t = e.target.closest('button'); if (!t) return;
@@ -490,7 +495,7 @@ app.addEventListener('click', e => {
     if (!ui.pickDay) return;
     const gym = document.getElementById('gym').value.trim(), date = document.getElementById('date').value || today();
     const id = `${date}-${ui.pickDay.toLowerCase()}-${Date.now().toString(36)}`;
-    ui.open = null; ui.inputs = {}; ui.noteSel = {};
+    ui.open = null; ui.inputs = {}; ui.noteSel = {}; ui.bw = {};
     return save(id, {date, day: ui.pickDay, gym, status: 'active', startedAt: new Date().toISOString(), sets: [], extra: []});
   }
   if (!a) return;
@@ -498,6 +503,7 @@ app.addEventListener('click', e => {
   if (t.dataset.open !== undefined) { ui.editing = null; if (ui.open) readEntry(ui.open); ui.open = ui.open === t.dataset.open ? null : t.dataset.open; return render(); }
   if (t.dataset.rir) { const l = ui.open; readEntry(l); const was = (ui.noteSel[l] || []).includes(t.dataset.rir); const sel = ui.noteSel[l] = (ui.noteSel[l] || []).filter(x => !RIR.includes(x)); if (!was) sel.push(t.dataset.rir); return render(); }
   if (t.dataset.note) { const l = ui.open; readEntry(l); const sel = ui.noteSel[l] = ui.noteSel[l] || []; const i = sel.indexOf(t.dataset.note); i >= 0 ? sel.splice(i,1) : sel.push(t.dataset.note); return render(); }
+  if (t.dataset.bw) { readEntry(ui.open); ui.bw[t.dataset.bw] = !ui.bw[t.dataset.bw]; return render(); }
   if (t.dataset.sspick) { readEntry(ui.open); ui.ssPick = ui.ssPick === t.dataset.sspick ? null : t.dataset.sspick; return render(); }
   if (t.dataset.sswith) {
     readEntry(ui.open); ui.ssPick = null;
@@ -512,7 +518,7 @@ app.addEventListener('click', e => {
     if (!(r >= 0) || isNaN(r)) return toast('Enter the reps first.');
     const notes = [...(ui.noteSel[lift] || [])], extra = document.getElementById('note').value.trim(); if (extra) notes.push(extra);
     if ((a.supersets || []).some(g => g.includes(lift)) && !notes.some(n => /superset/i.test(n))) notes.push('superset');
-    const st = {lift, w: isNaN(w) ? 0 : w, r}; if (notes.length) st.note = notes.join('; ').toLowerCase();
+    const st = {lift, w: isNaN(w) ? 0 : w, r}; if (ui.bw[lift]) st.bw = true; if (notes.length) st.note = notes.join('; ').toLowerCase();
     ui.inputs[lift] = {w: isNaN(w) ? '' : fmtW(w), r, note: ''}; ui.noteSel[lift] = []; ui.skipRead = true;
     if (ui.editing && ui.editing.lift === lift && a.sets[ui.editing.i]) { const i = ui.editing.i; ui.editing = null; return save(a.id, {...a, sets: a.sets.map((y, k) => k === i ? st : y)}); }
     return save(a.id, {...a, sets: [...a.sets, st]});
