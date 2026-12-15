@@ -242,7 +242,7 @@ function render() {
     h += ui.tab === 'history' ? renderHistory() : renderStart();
   }
   if (syncState === 'offline') h += `<div class="msg">No connection. Your sets are saved on this phone and will sync when you're back online.</div>`;
-  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 8</p>`;
+  if (user) h += `<p class="last" style="text-align:center;margin-top:28px">Signed in as ${esc(user.email)} · <button class="linkbtn" data-act="signout">Sign out</button><br>Version 9</p>`;
   if (toastMsg) h += `<div class="msg" role="status">${esc(toastMsg)}</div>`;
   const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
   app.innerHTML = h;
@@ -581,13 +581,20 @@ app.addEventListener('submit', async e => {
 });
 app.addEventListener('click', async e => { const g = e.target.closest('[data-act="google"]'); if (!g || !sb) return; g.textContent = 'Opening Google…'; const r = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}}); if (r.error) { g.textContent = 'Continue with Google'; const m = document.getElementById('loginmsg'); if (m) m.textContent = r.error.message; } }, true);
 app.addEventListener('click', e => { const t = e.target.closest('[data-act="signout"]'); if (t && sb) { sb.auth.signOut(); sessions = []; templates = {}; outbox = []; LS('sessions', []); LS('templates', {}); LS('outbox', []); } }, true);
+const cachedUser = LS('user');
 if (sb) {
+  let realAuth = false;
   sb.auth.onAuthStateChange((ev, session) => {
-    const was = user && user.id; user = session ? session.user : null; authReady = true;
-    if (user && user.id !== was) { app.innerHTML = ''; render(); pull(); }
-    else if (!user) { app.innerHTML = renderLogin(); }
+    if (!session && ev !== 'SIGNED_OUT' && cachedUser && !navigator.onLine) return;
+    const was = user && user.id; user = session ? {id: session.user.id, email: session.user.email} : null; authReady = true;
+    if (user) LS('user', user); else LS('user', null);
+    if (user && (user.id !== was || !realAuth)) { realAuth = true; if (user.id !== was) app.innerHTML = ''; render(); setTimeout(pull, 0); }
+    else if (!user) { realAuth = false; app.innerHTML = renderLogin(); }
   });
-} else { authReady = true; user = null; app.innerHTML = renderLogin(); }
+}
+// Open straight away from what's saved on this phone, even with no signal
+if (cachedUser && sb !== undefined) setTimeout(() => { if (!authReady) { user = cachedUser; authReady = true; syncState = navigator.onLine ? '' : 'offline'; app.innerHTML = ''; render(); } }, 1200);
+if (!sb) { if (cachedUser) { user = cachedUser; authReady = true; syncState = 'offline'; app.innerHTML = ''; render(); } else { authReady = true; user = null; app.innerHTML = renderLogin(); } }
 window.addEventListener('online', () => pull());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !ui.dragging && !active()) pull(); else if (document.visibilityState === 'visible') flush(); });
 setInterval(() => { if (outbox.length) flush(); }, 30000);
